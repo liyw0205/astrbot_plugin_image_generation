@@ -26,6 +26,29 @@ class UsageSettings:
 
 
 @dataclass
+class ObedientSettings:
+    """顺从模式设置。"""
+
+    enable_obedient_mode: bool = False
+    obedient_whitelist: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PersonaSettings:
+    """Bot 自拍/人设设置。"""
+
+    enable_persona_mode: bool = False
+    persona_name: str = "小助手"
+    persona_description: str = "一个可爱的二次元女孩"
+    persona_photo_style: str = "日常生活风格，自然光线，真实感"
+    persona_default_prompt: str = "一张自然的日常生活照片，姿态和表情自然"
+    persona_trigger_keywords: list[str] = field(
+        default_factory=lambda: ["自拍", "拍照", "看看你", "发照片", "你长啥样"]
+    )
+    persona_scene_prompts: list[str] = field(default_factory=list)
+
+
+@dataclass
 class CacheSettings:
     """缓存设置。"""
 
@@ -90,6 +113,8 @@ class PluginConfig:
     safety_audit_settings: SafetyAuditSettings = field(
         default_factory=SafetyAuditSettings
     )
+    obedient_settings: ObedientSettings = field(default_factory=ObedientSettings)
+    persona_settings: PersonaSettings = field(default_factory=PersonaSettings)
     presets: dict[str, Any] = field(default_factory=dict)
     enable_llm_tool: bool = True
 
@@ -110,6 +135,8 @@ class ConfigManager:
         cache_cfg = self._config.get("cache", {})
         safety_cfg = self._config.get("safety_audit", {})
         api_providers_raw = self._config.get("api_providers", [])
+        obedient_cfg = self._config.get("obedient_mode", {})
+        persona_cfg = self._config.get("persona", {})
 
         self._plugin_config.enable_llm_tool = self._config.get("enable_llm_tool", True)
 
@@ -239,6 +266,55 @@ class ConfigManager:
             max_concurrent_tasks=max(1, gen_cfg.get("max_concurrent_tasks", 3)),
             show_generation_info=gen_cfg.get("show_generation_info", False),
             show_model_info=gen_cfg.get("show_model_info", False),
+        )
+
+        # 顺从模式
+        obedient_whitelist_raw = obedient_cfg.get("obedient_whitelist", [])
+        obedient_whitelist: list[str] = []
+        if isinstance(obedient_whitelist_raw, list):
+            obedient_whitelist = [
+                str(uid).strip() for uid in obedient_whitelist_raw if str(uid).strip()
+            ]
+        
+        self._plugin_config.obedient_settings = ObedientSettings(
+            enable_obedient_mode=bool(obedient_cfg.get("enable_obedient_mode", False)),
+            obedient_whitelist=obedient_whitelist,
+        )
+        
+        # 自拍 / 人设模式
+        trigger_keywords_raw = persona_cfg.get(
+            "persona_trigger_keywords",
+            ["自拍", "拍照", "看看你", "发照片", "你长啥样"],
+        )
+        if isinstance(trigger_keywords_raw, str):
+            trigger_keywords = [
+                x.strip() for x in trigger_keywords_raw.split(",") if x.strip()
+            ]
+        elif isinstance(trigger_keywords_raw, list):
+            trigger_keywords = [
+                str(x).strip() for x in trigger_keywords_raw if str(x).strip()
+            ]
+        else:
+            trigger_keywords = []
+        
+        scene_prompts_raw = persona_cfg.get("persona_scene_prompts", [])
+        if not isinstance(scene_prompts_raw, list):
+            scene_prompts_raw = []
+        
+        self._plugin_config.persona_settings = PersonaSettings(
+            enable_persona_mode=bool(persona_cfg.get("enable_persona_mode", False)),
+            persona_name=str(persona_cfg.get("persona_name", "小助手")).strip() or "小助手",
+            persona_description=str(
+                persona_cfg.get("persona_description", "一个可爱的二次元女孩")
+            ).strip(),
+            persona_photo_style=str(
+                persona_cfg.get("persona_photo_style", "日常生活风格，自然光线，真实感")
+            ).strip(),
+            persona_default_prompt=str(
+                persona_cfg.get("persona_default_prompt", "一张自然的日常生活照片，姿态和表情自然")
+            ).strip(),
+            persona_trigger_keywords=trigger_keywords,
+            persona_scene_prompts=[str(x).strip() for x in scene_prompts_raw if str(x).strip()],
         )
 
         # 安全审核设置
@@ -430,6 +506,15 @@ class ConfigManager:
     def cache_settings(self) -> CacheSettings:
         """缓存设置。"""
         return self._plugin_config.cache_settings
+
+    @property
+    def obedient_settings(self) -> ObedientSettings:
+        return self._plugin_config.obedient_settings
+
+
+    @property
+    def persona_settings(self) -> PersonaSettings:
+        return self._plugin_config.persona_settings
 
     @property
     def safety_audit_settings(self) -> SafetyAuditSettings:

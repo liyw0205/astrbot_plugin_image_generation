@@ -24,6 +24,8 @@ class ImageProcessor:
         self._max_image_size_mb = max_image_size_mb
         self._max_cache_count = max_cache_count
         self._ensure_cache_dir()
+        self._persona_dir = os.path.join(cache_dir, "persona_refs")
+        os.makedirs(self._persona_dir, exist_ok=True)
 
     def _ensure_cache_dir(self) -> None:
         """确保缓存目录存在。"""
@@ -195,3 +197,74 @@ class ImageProcessor:
         except Exception as exc:
             logger.error(f"[ImageGen] 保存图片失败: {exc}")
             return None
+
+    def get_persona_ref_paths(self) -> list[str]:
+        """获取自拍形象图路径。"""
+        if not os.path.exists(self._persona_dir):
+            return []
+    
+        paths = []
+        for name in os.listdir(self._persona_dir):
+            path = os.path.join(self._persona_dir, name)
+            if os.path.isfile(path):
+                paths.append(path)
+        paths.sort()
+        return paths
+    
+    
+    async def load_persona_refs(self) -> list[tuple[bytes, str]]:
+        """加载自拍形象图。"""
+        result: list[tuple[bytes, str]] = []
+        for path in self.get_persona_ref_paths():
+            try:
+                with open(path, "rb") as f:
+                    data = f.read()
+                if data:
+                    result.append((data, self._detect_mime_type(data)))
+            except Exception as exc:
+                logger.error(f"[ImageGen] 加载自拍形象图失败: {path} - {exc}")
+        return result
+    
+    
+    async def add_persona_refs_from_event(self, event: AstrMessageEvent) -> int:
+        """从当前消息/引用中添加自拍形象图。"""
+        images = await self.fetch_images_from_event(event)
+        if not images:
+            return 0
+    
+        count = 0
+        import time
+    
+        for data, mime in images:
+            try:
+                suffix = "jpg"
+                if mime == "image/png":
+                    suffix = "png"
+                elif mime == "image/webp":
+                    suffix = "webp"
+    
+                file_name = (
+                    f"persona_{int(time.time())}_{hashlib.md5(data).hexdigest()[:8]}.{suffix}"
+                )
+                path = os.path.join(self._persona_dir, file_name)
+                with open(path, "wb") as f:
+                    f.write(data)
+                count += 1
+            except Exception as exc:
+                logger.error(f"[ImageGen] 保存自拍形象图失败: {exc}")
+    
+        return count
+    
+    
+    def clear_persona_refs(self) -> int:
+        """清除所有自拍形象图。"""
+        count = 0
+        for path in self.get_persona_ref_paths():
+            try:
+                os.remove(path)
+                count += 1
+            except OSError as exc:
+                logger.error(f"[ImageGen] 删除自拍形象图失败: {path} - {exc}")
+        return count
+        
+        

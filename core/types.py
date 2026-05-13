@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
+from typing import Any
 
 
 class AdapterType(str, enum.Enum):
@@ -68,6 +69,11 @@ class GenerationRequest:
     aspect_ratio: str | None = None
     resolution: str | None = None
     task_id: str | None = None
+
+    # 是否禁用失败重试
+    # - False：按适配器配置的 max_retry_attempts 重试，适合指令生图
+    # - True：只请求一次，失败即结束，适合 LLM Tool 调用
+    disable_retry: bool = False
 
 
 @dataclass

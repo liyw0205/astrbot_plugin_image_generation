@@ -103,6 +103,9 @@ class BaseImageAdapter(abc.ABC):
 
         子类应重写 `_generate_once()` 方法来实现具体的生成逻辑。
         如需在生成前进行预处理验证，可重写 `_pre_generate()` 方法。
+
+        当 request.disable_retry=True 时，只执行一次生成请求。
+        适用于 LLM Tool 调用，避免 LLM 场景下失败后持续重试。
         """
         if not self.api_keys:
             return GenerationResult(images=None, error="未配置 API Key")
@@ -112,11 +115,13 @@ class BaseImageAdapter(abc.ABC):
         if pre_result is not None:
             return pre_result
 
-        last_error = "未配置 API Key"
-        for attempt in range(self.max_retry_attempts):
+        attempts = 1 if request.disable_retry else self.max_retry_attempts
+
+        last_error = "生成失败"
+        for attempt in range(attempts):
             if attempt:
                 logger.info(
-                    f"{self._get_log_prefix(request.task_id)} 重试 ({attempt + 1}/{self.max_retry_attempts})"
+                    f"{self._get_log_prefix(request.task_id)} 重试 ({attempt + 1}/{attempts})"
                 )
 
             images, err = await self._generate_once(request)
@@ -124,13 +129,18 @@ class BaseImageAdapter(abc.ABC):
                 return GenerationResult(images=images, error=None)
 
             last_error = err or "生成失败"
-            if attempt < self.max_retry_attempts - 1:
+
+            if attempt < attempts - 1:
                 self._rotate_api_key()
+
                 # 轮换 Key 时进行指数退避
                 if (attempt + 1) % max(1, len(self.api_keys)) == 0:
                     await asyncio.sleep(
                         min(2 ** ((attempt + 1) // len(self.api_keys)), 10)
                     )
+
+        if request.disable_retry:
+            return GenerationResult(images=None, error=last_error)
 
         return GenerationResult(images=None, error=f"重试失败: {last_error}")
 

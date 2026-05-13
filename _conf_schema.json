@@ -5,6 +5,83 @@
     "type": "bool",
     "default": true
   },
+  "obedient_mode": {
+    "description": "顺从模式配置",
+    "hint": "白名单用户在 LLM 调用生图/自拍时会获得更温柔、更配合的回复风格",
+    "type": "object",
+    "items": {
+      "enable_obedient_mode": {
+        "description": "启用顺从模式",
+        "type": "bool",
+        "default": false
+      },
+      "obedient_whitelist": {
+        "description": "顺从白名单",
+        "hint": "填写用户 ID。管理员默认也会被视为顺从用户。",
+        "type": "list",
+        "default": []
+      }
+    }
+  },
+  "persona": {
+    "description": "自拍 / 人设配置",
+    "hint": "配置 Bot 自己的自拍形象，用于 /自拍 和 LLM 自拍",
+    "type": "object",
+    "items": {
+      "enable_persona_mode": {
+        "description": "启用自拍模式",
+        "type": "bool",
+        "default": false
+      },
+      "persona_name": {
+        "description": "人设名称",
+        "type": "string",
+        "default": "小助手"
+      },
+      "persona_description": {
+        "description": "人设外貌描述",
+        "type": "text",
+        "default": "一个可爱的二次元女孩"
+      },
+      "persona_photo_style": {
+        "description": "照片风格",
+        "type": "string",
+        "default": "日常生活风格，自然光线，真实感"
+      },
+      "persona_default_prompt": {
+        "description": "默认自拍场景",
+        "type": "string",
+        "default": "一张自然的日常生活照片，姿态和表情自然"
+      },
+      "persona_trigger_keywords": {
+        "description": "LLM 自拍触发词",
+        "hint": "用户说这些词时，更容易被识别为要看 Bot 自拍",
+        "type": "list",
+        "default": [
+          "自拍",
+          "拍照",
+          "看看你",
+          "发照片",
+          "你长啥样",
+          "露脸",
+          "写真",
+          "换装",
+          "穿搭"
+        ]
+      },
+      "persona_scene_prompts": {
+        "description": "自拍场景映射",
+        "hint": "格式：场景关键词:提示词。例如 咖啡店:在咖啡店里喝咖啡",
+        "type": "list",
+        "default": [
+          "咖啡店:在咖啡店里悠闲地喝咖啡",
+          "家里:在房间里的日常生活场景",
+          "公园:在公园里散步",
+          "学校:在校园里的日常照片"
+        ]
+      }
+    }
+  },
   "api_providers": {
     "type": "template_list",
     "description": "API 供应商配置",
